@@ -7,7 +7,8 @@ import {
   HiOutlineHome, HiOutlineClipboardList,
   HiOutlineBookOpen, HiOutlineTag, HiOutlinePrinter,
   HiOutlineQrcode, HiOutlineViewGrid, HiOutlineUsers,
-  HiOutlineCog, HiOutlineLogout, HiOutlineMenu, HiOutlineX
+  HiOutlineCog, HiOutlineLogout, HiOutlineMenu, HiOutlineX,
+  HiOutlineFire
 } from 'react-icons/hi';
 
 const menuItems = {
@@ -27,6 +28,7 @@ const menuItems = {
   developer: [
     { href: '/dashboard', label: 'Dashboard', icon: HiOutlineHome },
     { href: '/orders', label: 'Pesanan', icon: HiOutlineClipboardList },
+    { href: '/kitchen', label: 'Dapur', icon: HiOutlineFire },
     { href: '/menu-management', label: 'Kelola Menu', icon: HiOutlineBookOpen },
     { href: '/categories', label: 'Kategori', icon: HiOutlineTag },
     { href: '/tables', label: 'Meja', icon: HiOutlineViewGrid },
@@ -34,6 +36,9 @@ const menuItems = {
     { href: '/qr-codes', label: 'QR Code', icon: HiOutlineQrcode },
     { href: '/users', label: 'Pengguna', icon: HiOutlineUsers },
     { href: '/settings', label: 'Pengaturan', icon: HiOutlineCog },
+  ],
+  dapur: [
+    { href: '/kitchen', label: 'Dapur', icon: HiOutlineFire },
   ],
 };
 

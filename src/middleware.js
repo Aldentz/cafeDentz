@@ -15,13 +15,15 @@ const protectedRoutes = [
   '/tables',
   '/users',
   '/settings',
+  '/kitchen',
 ];
 
 // Routes berdasarkan role
 const roleRoutes = {
   kasir: ['/orders', '/payment', '/dashboard'],
   admin: ['/dashboard', '/orders', '/payment', '/menu-management', '/categories', '/catalog', '/qr-codes', '/tables'],
-  developer: ['/dashboard', '/orders', '/payment', '/menu-management', '/categories', '/catalog', '/qr-codes', '/tables', '/users', '/settings'],
+  developer: ['/dashboard', '/orders', '/payment', '/menu-management', '/categories', '/catalog', '/qr-codes', '/tables', '/users', '/settings', '/kitchen'],
+  dapur: ['/kitchen'],
 };
 
 export async function middleware(request) {
@@ -49,6 +51,9 @@ export async function middleware(request) {
         const { payload } = await jwtVerify(token, JWT_SECRET);
         if (payload.role === 'kasir') {
           return NextResponse.redirect(new URL('/orders', request.url));
+        }
+        if (payload.role === 'dapur') {
+          return NextResponse.redirect(new URL('/kitchen', request.url));
         }
         return NextResponse.redirect(new URL('/dashboard', request.url));
       } catch {
@@ -78,6 +83,9 @@ export async function middleware(request) {
         // Redirect to their default page
         if (userRole === 'kasir') {
           return NextResponse.redirect(new URL('/orders', request.url));
+        }
+        if (userRole === 'dapur') {
+          return NextResponse.redirect(new URL('/kitchen', request.url));
         }
         return NextResponse.redirect(new URL('/dashboard', request.url));
       }

@@ -33,6 +33,13 @@ export async function GET(request) {
     params.push(Number(limit));
 
     const orders = await query(sql, params);
+
+    // Fetch order items for each order
+    for (const order of orders) {
+      const items = await query('SELECT * FROM order_items WHERE order_id = ?', [order.id]);
+      order.items = items;
+    }
+
     return apiResponse({ data: orders });
   } catch (error) {
     console.error('Orders GET error:', error);

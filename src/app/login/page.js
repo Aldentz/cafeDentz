@@ -34,6 +34,8 @@ export default function LoginPage() {
       // Redirect based on role
       if (data.user.role === 'kasir') {
         router.push('/orders');
+      } else if (data.user.role === 'dapur') {
+        router.push('/kitchen');
       } else {
         router.push('/dashboard');
       }
@@ -140,6 +142,7 @@ export default function LoginPage() {
             <div className="space-y-1 text-xs text-text-muted">
               <p>👤 Admin: <span className="font-mono text-text-secondary">admin / admin123</span></p>
               <p>💰 Kasir: <span className="font-mono text-text-secondary">kasir / kasir123</span></p>
+              <p>🍳 Dapur: <span className="font-mono text-text-secondary">dapur / dapur123</span></p>
               <p>🔧 Dev: <span className="font-mono text-text-secondary">developer / dev123</span></p>
             </div>
           </div>

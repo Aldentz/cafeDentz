@@ -56,6 +56,19 @@ export async function PUT(request, { params }) {
         return apiError(`Tidak bisa mengubah status dari "${order.status}" ke "${body.status}"`, 400);
       }
 
+      // Role-based validation: kasir can only confirm/cancel, dapur can only process/ready
+      const userRole = user.role;
+      if (userRole === 'kasir') {
+        if (!['confirmed', 'cancelled'].includes(body.status)) {
+          return apiError('Kasir hanya bisa mengonfirmasi atau membatalkan pesanan', 403);
+        }
+      }
+      if (userRole === 'dapur') {
+        if (!['preparing', 'ready'].includes(body.status)) {
+          return apiError('Dapur hanya bisa memproses dan menyelesaikan pesanan', 403);
+        }
+      }
+
       await query('UPDATE orders SET status = ?, cashier_id = ? WHERE id = ?', [body.status, user.id, id]);
 
       // If cancelled, free the table

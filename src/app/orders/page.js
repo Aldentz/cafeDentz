@@ -9,7 +9,8 @@ function formatRupiah(n) {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(n);
 }
 
-function OrdersContent() {
+function OrdersContent({ user }) {
+  const userRole = user?.role || 'kasir';
   const [menuItems, setMenuItems] = useState([]);
   const [categories, setCategories] = useState([]);
   const [tables, setTables] = useState([]);
@@ -261,7 +262,7 @@ function OrdersContent() {
       </Modal>
 
       {/* Payment Modal */}
-      <Modal isOpen={showPayment} onClose={paymentResult ? closePayment : undefined} title="💳 Pembayaran" size="md">
+      <Modal isOpen={showPayment} onClose={closePayment} title="💳 Pembayaran" size="md">
         {paymentResult ? (
           <div className="text-center py-6 animate__animated animate__bounceIn">
             <div className="w-20 h-20 mx-auto rounded-full bg-green-100 flex items-center justify-center text-4xl mb-4">✅</div>
@@ -331,8 +332,10 @@ function OrdersContent() {
                   <td className="py-3 px-3"><span className={`px-2.5 py-1 rounded-full text-xs font-medium ${statusColors[order.status] || 'bg-gray-100'}`}>{order.status}</span></td>
                   <td className="py-3 px-3">
                     {order.status === 'pending' && <div className="flex gap-1"><button onClick={() => updateOrderStatus(order.id, 'confirmed')} className="px-2 py-1 text-xs bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100">Konfirmasi</button><button onClick={() => updateOrderStatus(order.id, 'cancelled')} className="px-2 py-1 text-xs bg-red-50 text-red-600 rounded-lg hover:bg-red-100">Batal</button></div>}
-                    {order.status === 'confirmed' && <button onClick={() => updateOrderStatus(order.id, 'preparing')} className="px-2 py-1 text-xs bg-orange-50 text-orange-600 rounded-lg hover:bg-orange-100">Proses</button>}
-                    {order.status === 'preparing' && <button onClick={() => updateOrderStatus(order.id, 'ready')} className="px-2 py-1 text-xs bg-green-50 text-green-600 rounded-lg hover:bg-green-100">Siap</button>}
+                    {order.status === 'confirmed' && userRole !== 'kasir' && <button onClick={() => updateOrderStatus(order.id, 'preparing')} className="px-2 py-1 text-xs bg-orange-50 text-orange-600 rounded-lg hover:bg-orange-100">Proses</button>}
+                    {order.status === 'confirmed' && userRole === 'kasir' && <span className="text-xs text-text-muted italic">Menunggu dapur</span>}
+                    {order.status === 'preparing' && userRole !== 'kasir' && <button onClick={() => updateOrderStatus(order.id, 'ready')} className="px-2 py-1 text-xs bg-green-50 text-green-600 rounded-lg hover:bg-green-100">Siap</button>}
+                    {order.status === 'preparing' && userRole === 'kasir' && <span className="text-xs text-text-muted italic">Sedang diproses</span>}
                     {order.status === 'ready' && <button onClick={() => openPaymentFromOrder(order)} className="px-2 py-1 text-xs bg-emerald-50 text-emerald-600 rounded-lg hover:bg-emerald-100">💳 Bayar & Selesai</button>}
                   </td>
                 </tr>
@@ -346,5 +349,5 @@ function OrdersContent() {
 }
 
 export default function OrdersPage() {
-  return <DashboardLayout><OrdersContent /></DashboardLayout>;
+  return <DashboardLayout>{({ user }) => <OrdersContent user={user} />}</DashboardLayout>;
 }

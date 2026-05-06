@@ -27,7 +27,7 @@ CREATE TABLE `users` (
   `username` VARCHAR(50) NOT NULL UNIQUE,
   `password` VARCHAR(255) NOT NULL,
   `full_name` VARCHAR(100) NOT NULL,
-  `role` ENUM('kasir', 'admin', 'developer') NOT NULL DEFAULT 'kasir',
+  `role` ENUM('kasir', 'admin', 'developer', 'dapur') NOT NULL DEFAULT 'kasir',
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
@@ -161,7 +161,8 @@ INSERT INTO `settings` (`setting_key`, `setting_value`) VALUES
 INSERT INTO `users` (`username`, `password`, `full_name`, `role`) VALUES
 ('admin', '$2b$10$0CraFfpA1MAJmxeYt8ltEOEpB3M.WSWwURKtaoHCNe1UERLYIfeuy', 'Administrator', 'admin'),
 ('kasir', '$2b$10$xNwY6hLgkW5bympdsGecru2amTc.CBlGjrvjQPoyZuKoOUTIreo46', 'Kasir Utama', 'kasir'),
-('developer', '$2b$10$voPeBqIkgAoRRw661s73AuLQg378ypPoGCTgqVBm.QvUK1hG6B6b6', 'Developer', 'developer');
+('developer', '$2b$10$voPeBqIkgAoRRw661s73AuLQg378ypPoGCTgqVBm.QvUK1hG6B6b6', 'Developer', 'developer'),
+('dapur', '$2b$10$yJ67tuLqy8FFE6na2A62ee/BDbnLooOM0lXoDP8VUO5yl4qBLkW2u', 'Staf Dapur', 'dapur');
 
 -- Default Categories
 INSERT INTO `categories` (`name`, `description`, `icon`, `sort_order`) VALUES

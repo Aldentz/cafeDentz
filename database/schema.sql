@@ -104,7 +104,7 @@ CREATE TABLE `orders` (
 CREATE TABLE `order_items` (
   `id` INT AUTO_INCREMENT PRIMARY KEY,
   `order_id` INT NOT NULL,
-  `menu_item_id` INT NOT NULL,
+  `menu_item_id` INT NULL,
   `menu_item_name` VARCHAR(150) NOT NULL,
   `quantity` INT NOT NULL DEFAULT 1,
   `price` DECIMAL(12,2) NOT NULL,
@@ -112,7 +112,7 @@ CREATE TABLE `order_items` (
   `notes` TEXT,
   `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (`order_id`) REFERENCES `orders`(`id`) ON DELETE CASCADE,
-  FOREIGN KEY (`menu_item_id`) REFERENCES `menu_items`(`id`) ON DELETE CASCADE
+  FOREIGN KEY (`menu_item_id`) REFERENCES `menu_items`(`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- =============================================

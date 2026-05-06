@@ -36,7 +36,19 @@ function MenuManagementContent() {
     setShowModal(false); fetchData();
   };
 
-  const handleDelete = async (id) => { if (!confirm('Yakin ingin menghapus menu ini?')) return; await fetch(`/api/menu/${id}`, { method: 'DELETE' }); fetchData(); };
+  const handleDelete = async (id) => { 
+    if (!confirm('Yakin ingin menghapus menu ini?')) return; 
+    try {
+      const res = await fetch(`/api/menu/${id}`, { method: 'DELETE' }); 
+      if (!res.ok) {
+        const d = await res.json();
+        alert(d.error || 'Gagal menghapus menu');
+      }
+      fetchData(); 
+    } catch (e) {
+      alert('Terjadi kesalahan koneksi');
+    }
+  };
 
   return (
     <>

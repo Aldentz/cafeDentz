@@ -24,7 +24,9 @@ function KitchenContent() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('confirmed');
   const [updating, setUpdating] = useState(null);
+  const [notification, setNotification] = useState(null);
   const pollRef = useRef(null);
+  const prevConfirmedCountRef = useRef(0);
 
   const fetchOrders = useCallback(() => {
     fetch('/api/orders?limit=50')
@@ -32,7 +34,18 @@ function KitchenContent() {
       .then(d => {
         const allOrders = d.data || [];
         // Only show confirmed and preparing orders for kitchen
-        setOrders(allOrders.filter(o => ['confirmed', 'preparing'].includes(o.status)));
+        const kitchenOrders = allOrders.filter(o => ['confirmed', 'preparing'].includes(o.status));
+        const newConfirmedCount = kitchenOrders.filter(o => o.status === 'confirmed').length;
+        
+        // Detect new confirmed orders
+        if (prevConfirmedCountRef.current > 0 && newConfirmedCount > prevConfirmedCountRef.current) {
+          const diff = newConfirmedCount - prevConfirmedCountRef.current;
+          setNotification({ message: `${diff} pesanan baru masuk!`, type: 'new_order' });
+          setTimeout(() => setNotification(null), 5000);
+        }
+        prevConfirmedCountRef.current = newConfirmedCount;
+        
+        setOrders(kitchenOrders);
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -81,6 +94,20 @@ function KitchenContent() {
 
   return (
     <>
+      {/* New Order Notification Toast */}
+      {notification && (
+        <div className="fixed top-4 right-4 z-50 bg-white border-2 border-blue-300 rounded-2xl p-5 shadow-2xl max-w-sm animate__animated animate__slideInRight">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-xl shrink-0 animate__animated animate__pulse animate__infinite">🔔</div>
+            <div>
+              <h4 className="font-bold text-text-primary">Pesanan Baru!</h4>
+              <p className="text-sm text-text-secondary mt-0.5">{notification.message}</p>
+            </div>
+            <button onClick={() => setNotification(null)} className="text-text-muted hover:text-text-primary text-lg">×</button>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6 animate__animated animate__fadeIn">
         <div>

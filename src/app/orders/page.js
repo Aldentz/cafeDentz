@@ -32,7 +32,9 @@ function OrdersContent({ user }) {
   const [submitting, setSubmitting] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(null);
   const [newOrderCount, setNewOrderCount] = useState(0);
+  const [statusNotification, setStatusNotification] = useState(null);
   const lastOrderIdRef = useRef(0);
+  const prevReadyCountRef = useRef(0);
   const pollIntervalRef = useRef(null);
 
   useEffect(() => {
@@ -51,6 +53,15 @@ function OrdersContent({ user }) {
         if (newOnes.length > 0) setNewOrderCount(prev => prev + newOnes.length);
       }
       if (orders.length > 0) lastOrderIdRef.current = Math.max(...orders.map(o => o.id));
+      
+      // Detect status changes: new ready orders (dapur finished cooking)
+      const currentReadyCount = orders.filter(o => o.status === 'ready').length;
+      if (prevReadyCountRef.current >= 0 && currentReadyCount > prevReadyCountRef.current && prevReadyCountRef.current > 0) {
+        const diff = currentReadyCount - prevReadyCountRef.current;
+        setStatusNotification({ message: `${diff} pesanan siap untuk dibayar!`, icon: '✅' });
+        setTimeout(() => setStatusNotification(null), 5000);
+      }
+      prevReadyCountRef.current = currentReadyCount;
     });
   }, []);
 
@@ -127,9 +138,18 @@ function OrdersContent({ user }) {
   const statusColors = { pending: 'bg-yellow-100 text-yellow-800', confirmed: 'bg-blue-100 text-blue-800', preparing: 'bg-orange-100 text-orange-800', ready: 'bg-green-100 text-green-800', completed: 'bg-emerald-100 text-emerald-800', cancelled: 'bg-red-100 text-red-800' };
 
   const updateOrderStatus = async (orderId, status) => {
-    await fetch(`/api/orders/${orderId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
-    fetchOrders();
-    fetch('/api/tables').then(r => r.json()).then(d => setTables(d.data || []));
+    try {
+      const res = await fetch(`/api/orders/${orderId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      if (!res.ok) {
+        const data = await res.json();
+        alert(data.error || 'Gagal mengupdate status pesanan');
+        return;
+      }
+      fetchOrders();
+      fetch('/api/tables').then(r => r.json()).then(d => setTables(d.data || []));
+    } catch {
+      alert('Terjadi kesalahan koneksi');
+    }
   };
 
   // Open payment modal from order list (when status is 'ready')
@@ -143,6 +163,11 @@ function OrdersContent({ user }) {
   };
 
   const pendingCount = recentOrders.filter(o => o.status === 'pending').length;
+  const readyCount = recentOrders.filter(o => o.status === 'ready').length;
+  const confirmedCount = recentOrders.filter(o => o.status === 'confirmed').length;
+  const preparingCount = recentOrders.filter(o => o.status === 'preparing').length;
+  // Badge shows total orders needing attention from kasir (pending to confirm + ready to pay)
+  const actionCount = pendingCount + readyCount;
 
   return (
     <>
@@ -162,6 +187,20 @@ function OrdersContent({ user }) {
         </div>
       )}
 
+      {/* Status Change Notification */}
+      {statusNotification && (
+        <div className={`fixed ${orderSuccess ? 'top-28' : 'top-4'} right-4 z-50 bg-white border-2 border-emerald-300 rounded-2xl p-5 shadow-2xl max-w-sm animate__animated animate__slideInRight`}>
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-xl shrink-0 animate__animated animate__pulse animate__infinite">{statusNotification.icon}</div>
+            <div>
+              <h4 className="font-bold text-text-primary">Status Berubah!</h4>
+              <p className="text-sm text-text-secondary mt-0.5">{statusNotification.message}</p>
+            </div>
+            <button onClick={() => setStatusNotification(null)} className="text-text-muted hover:text-text-primary text-lg">×</button>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6 animate__animated animate__fadeIn">
         <div>
           <h1 className="text-2xl lg:text-3xl font-bold text-text-primary">Pemesanan</h1>
@@ -170,9 +209,9 @@ function OrdersContent({ user }) {
         <div className="flex items-center gap-3">
           <button onClick={() => { setShowOrders(true); setNewOrderCount(0); }} className="relative px-4 py-2.5 bg-white border border-border rounded-xl text-sm font-medium text-text-primary hover:bg-surface transition-colors">
             📋 Pesanan ({recentOrders.length})
-            {(newOrderCount > 0 || pendingCount > 0) && (
+            {actionCount > 0 && (
               <span className="absolute -top-2 -right-2 w-6 h-6 bg-danger text-white text-xs rounded-full flex items-center justify-center font-bold animate__animated animate__bounceIn">
-                {pendingCount}
+                {actionCount}
               </span>
             )}
           </button>

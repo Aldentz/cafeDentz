@@ -48,6 +48,15 @@ export async function DELETE(request, { params }) {
       return apiError('Tidak bisa menghapus akun sendiri', 400);
     }
 
+    // Prevent deleting developer users
+    const targetUser = await queryOne('SELECT role FROM users WHERE id = ?', [id]);
+    if (!targetUser) {
+      return apiError('User tidak ditemukan', 404);
+    }
+    if (targetUser.role === 'developer') {
+      return apiError('Tidak bisa menghapus user dengan role Developer', 400);
+    }
+
     await query('DELETE FROM users WHERE id = ?', [id]);
     return apiResponse({ success: true });
   } catch (error) {

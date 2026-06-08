@@ -6,35 +6,29 @@ import { apiResponse, apiError } from '@/lib/utils';
 export async function POST(request) {
   try {
     const user = await getCurrentUser();
+
     if (!user || user.role !== 'developer') {
       return apiError('Akses ditolak. Hanya developer yang bisa reset data.', 403);
     }
 
     const body = await request.json();
-    const { type } = body; // 'transactions' or 'all'
+    const { type } = body;
 
-    if (type === 'transactions') {
-      // Reset orders, order_items, payments only
-      await query('SET FOREIGN_KEY_CHECKS = 0');
-      await query('TRUNCATE TABLE payments');
-      await query('TRUNCATE TABLE order_items');
-      await query('TRUNCATE TABLE orders');
-      await query('SET FOREIGN_KEY_CHECKS = 1');
-      await query("UPDATE `tables` SET status = 'available'");
+    if (type === 'transactions' || type === 'all') {
+      await query(`
+        TRUNCATE TABLE payments, order_items, orders
+        RESTART IDENTITY CASCADE
+      `);
 
-      return apiResponse({ success: true, message: 'Data transaksi berhasil direset' });
-    }
+      await query("UPDATE tables SET status = 'available'");
 
-    if (type === 'all') {
-      // Reset everything except users and settings
-      await query('SET FOREIGN_KEY_CHECKS = 0');
-      await query('TRUNCATE TABLE payments');
-      await query('TRUNCATE TABLE order_items');
-      await query('TRUNCATE TABLE orders');
-      await query('SET FOREIGN_KEY_CHECKS = 1');
-      await query("UPDATE `tables` SET status = 'available'");
-
-      return apiResponse({ success: true, message: 'Semua data transaksi berhasil direset' });
+      return apiResponse({
+        success: true,
+        message:
+          type === 'transactions'
+            ? 'Data transaksi berhasil direset'
+            : 'Semua data transaksi berhasil direset',
+      });
     }
 
     return apiError('Tipe reset tidak valid', 400);

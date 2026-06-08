@@ -1,111 +1,154 @@
-import { query, queryOne } from '@/lib/db';
+import { query } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
-import { apiResponse, apiError, generateOrderNumber } from '@/lib/utils';
+import { apiResponse, apiError, validateRequired } from '@/lib/utils';
 
 // GET - List orders
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
-    const date = searchParams.get('date');
-    const limit = searchParams.get('limit') || 50;
-    const since_id = searchParams.get('since_id'); // For polling: get orders newer than this ID
 
-    let sql = `SELECT o.*, t.table_number, u.full_name as cashier_name 
-               FROM orders o 
-               LEFT JOIN \`tables\` t ON o.table_id = t.id 
-               LEFT JOIN users u ON o.cashier_id = u.id WHERE 1=1`;
+    let sql = `
+      SELECT 
+        o.*,
+        t.table_number,
+        u.full_name AS cashier_name
+      FROM orders o
+      LEFT JOIN tables t ON o.table_id = t.id
+      LEFT JOIN users u ON o.cashier_id = u.id
+      WHERE 1=1
+    `;
+
     const params = [];
 
     if (status) {
-      sql += ' AND o.status = ?';
       params.push(status);
-    }
-    if (date) {
-      sql += ' AND DATE(o.created_at) = ?';
-      params.push(date);
-    }
-    if (since_id) {
-      sql += ' AND o.id > ?';
-      params.push(Number(since_id));
-    }
-    sql += ' ORDER BY o.created_at DESC LIMIT ?';
-    params.push(Number(limit));
-
-    const orders = await query(sql, params);
-
-    // Fetch order items for each order
-    for (const order of orders) {
-      const items = await query('SELECT * FROM order_items WHERE order_id = ?', [order.id]);
-      order.items = items;
+      sql += ` AND o.status = $${params.length}`;
     }
 
-    return apiResponse({ data: orders });
+    sql += ` ORDER BY o.created_at DESC`;
+
+    const result = await query(sql, params);
+
+    return apiResponse({
+      data: result.rows,
+    });
   } catch (error) {
     console.error('Orders GET error:', error);
     return apiError('Gagal mengambil data pesanan', 500);
   }
 }
 
-// POST - Create new order
+// POST - Create order
 export async function POST(request) {
   try {
     const body = await request.json();
 
-    if (!body.items || body.items.length === 0) {
-      return apiError('Pesanan harus memiliki minimal 1 item', 400);
+    if (!body.items || !Array.isArray(body.items) || body.items.length === 0) {
+      return apiError('Item pesanan tidak boleh kosong', 400);
     }
 
-    // IMPROVEMENT: Validate table exists and is available for dine_in
-    if (body.table_id && body.order_type === 'dine_in') {
-      const table = await queryOne('SELECT * FROM `tables` WHERE id = ?', [body.table_id]);
-      if (!table) {
-        return apiError('Meja tidak ditemukan', 404);
-      }
-      if (table.status !== 'available') {
-        return apiError('Meja sedang terpakai', 400);
-      }
-    }
+    const error = validateRequired(body, ['order_type']);
+    if (error) return apiError(error, 400);
 
-    const orderNumber = generateOrderNumber();
-
-    // Calculate totals
     let subtotal = 0;
+
     for (const item of body.items) {
-      subtotal += item.price * item.quantity;
+      const menuResult = await query(
+        'SELECT id, name, price FROM menu_items WHERE id = $1 AND is_available = true',
+        [item.menu_item_id]
+      );
+
+      const menu = menuResult.rows[0];
+
+      if (!menu) {
+        return apiError(`Menu dengan ID ${item.menu_item_id} tidak ditemukan`, 400);
+      }
+
+      const quantity = Number(item.quantity || 1);
+      const price = Number(menu.price);
+      subtotal += price * quantity;
     }
+
     const tax = 0;
     const total = subtotal + tax;
 
-    // Get cashier from token if available
-    const user = await getCurrentUser();
-    const cashierId = user ? user.id : null;
+    const orderNumber = `ORD-${Date.now()}`;
 
-    // Insert order
-    const result = await query(
-      `INSERT INTO orders (order_number, table_id, order_type, customer_name, status, subtotal, tax, total, notes, cashier_id) 
-       VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`,
-      [orderNumber, body.table_id || null, body.order_type || 'dine_in', body.customer_name || 'Customer',
-       subtotal, tax, total, body.notes || '', cashierId]
+    let cashierId = null;
+    try {
+      const user = await getCurrentUser();
+      cashierId = user ? user.id : null;
+    } catch {
+      cashierId = null;
+    }
+
+    const orderResult = await query(
+      `INSERT INTO orders 
+      (order_number, table_id, order_type, customer_name, status, subtotal, tax, total, notes, cashier_id)
+      VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $8, $9)
+      RETURNING id`,
+      [
+        orderNumber,
+        body.table_id || null,
+        body.order_type || 'dine_in',
+        body.customer_name || 'Customer',
+        subtotal,
+        tax,
+        total,
+        body.notes || '',
+        cashierId,
+      ]
     );
 
-    const orderId = Number(result.insertId);
+    const orderId = orderResult.rows[0].id;
 
-    // Insert order items
     for (const item of body.items) {
+      const menuResult = await query(
+        'SELECT id, name, price FROM menu_items WHERE id = $1',
+        [item.menu_item_id]
+      );
+
+      const menu = menuResult.rows[0];
+
+      if (!menu) continue;
+
+      const quantity = Number(item.quantity || 1);
+      const unitPrice = Number(menu.price);
+      const subtotalItem = unitPrice * quantity;
+
       await query(
-        `INSERT INTO order_items (order_id, menu_item_id, menu_item_name, quantity, price, subtotal, notes) 
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [orderId, item.menu_item_id, item.name, item.quantity, item.price, item.price * item.quantity, item.notes || '']
+        `INSERT INTO order_items 
+        (order_id, menu_item_id, menu_item_name, quantity, unit_price, subtotal, notes)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          orderId,
+          item.menu_item_id,
+          menu.name,
+          quantity,
+          unitPrice,
+          subtotalItem,
+          item.notes || '',
+        ]
       );
     }
 
-    // Update table status if dine_in
-    if (body.table_id && body.order_type === 'dine_in') {
-      await query('UPDATE `tables` SET status = ? WHERE id = ?', ['occupied', body.table_id]);
+    if (body.table_id) {
+      await query(
+        `UPDATE tables SET status = 'occupied' WHERE id = $1`,
+        [body.table_id]
+      );
     }
 
-    return apiResponse({ success: true, id: orderId, order_number: orderNumber }, 201);
+    return apiResponse(
+      {
+        success: true,
+        order_id: orderId,
+        order_number: orderNumber,
+        total,
+      },
+      201
+    );
   } catch (error) {
     console.error('Orders POST error:', error);
     return apiError('Gagal membuat pesanan', 500);

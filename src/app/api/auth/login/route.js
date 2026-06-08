@@ -12,7 +12,10 @@ export async function POST(request) {
     }
 
     // Find user
-    const user = await queryOne('SELECT * FROM users WHERE username = ? AND is_active = 1', [username]);
+    const user = await queryOne(
+  'SELECT * FROM users WHERE username = $1 AND is_active = true',
+  [username]
+);
     if (!user) {
       return apiError('Username atau password salah', 401);
     }

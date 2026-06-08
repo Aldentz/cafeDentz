@@ -2,7 +2,6 @@ import { query, queryOne } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
 import { apiResponse, apiError } from '@/lib/utils';
 
-// Valid status transitions
 const validTransitions = {
   pending: ['confirmed', 'cancelled'],
   confirmed: ['preparing', 'cancelled'],
@@ -16,20 +15,38 @@ const validTransitions = {
 export async function GET(request, { params }) {
   try {
     const { id } = await params;
+
     const order = await queryOne(
-      `SELECT o.*, t.table_number, u.full_name as cashier_name 
+      `SELECT 
+        o.*, 
+        t.table_number, 
+        u.full_name AS cashier_name 
        FROM orders o 
-       LEFT JOIN \`tables\` t ON o.table_id = t.id 
+       LEFT JOIN tables t ON o.table_id = t.id 
        LEFT JOIN users u ON o.cashier_id = u.id 
-       WHERE o.id = ?`, [id]
+       WHERE o.id = $1`,
+      [id]
     );
 
     if (!order) return apiError('Pesanan tidak ditemukan', 404);
 
-    const items = await query('SELECT * FROM order_items WHERE order_id = ?', [id]);
-    const payment = await queryOne('SELECT * FROM payments WHERE order_id = ?', [id]);
+    const itemsResult = await query(
+      'SELECT * FROM order_items WHERE order_id = $1',
+      [id]
+    );
 
-    return apiResponse({ data: { ...order, items, payment } });
+    const payment = await queryOne(
+      'SELECT * FROM payments WHERE order_id = $1',
+      [id]
+    );
+
+    return apiResponse({
+      data: {
+        ...order,
+        items: itemsResult.rows,
+        payment,
+      },
+    });
   } catch (error) {
     console.error('Order GET by ID error:', error);
     return apiError('Gagal mengambil detail pesanan', 500);
@@ -46,38 +63,58 @@ export async function PUT(request, { params }) {
     const body = await request.json();
 
     if (body.status) {
-      // Get current order status
-      const order = await queryOne('SELECT status, table_id FROM orders WHERE id = ?', [id]);
+      const order = await queryOne(
+        'SELECT status, table_id FROM orders WHERE id = $1',
+        [id]
+      );
+
       if (!order) return apiError('Pesanan tidak ditemukan', 404);
 
-      // IMPROVEMENT: Validate status transition
       const allowed = validTransitions[order.status] || [];
+
       if (!allowed.includes(body.status)) {
-        return apiError(`Tidak bisa mengubah status dari "${order.status}" ke "${body.status}"`, 400);
+        return apiError(
+          `Tidak bisa mengubah status dari "${order.status}" ke "${body.status}"`,
+          400
+        );
       }
 
-      // Role-based validation: kasir can only confirm/cancel, dapur can only process/ready
       const userRole = user.role;
+
       if (userRole === 'kasir') {
         if (!['confirmed', 'cancelled'].includes(body.status)) {
-          return apiError('Kasir hanya bisa mengonfirmasi atau membatalkan pesanan', 403);
+          return apiError(
+            'Kasir hanya bisa mengonfirmasi atau membatalkan pesanan',
+            403
+          );
         }
       }
+
       if (userRole === 'dapur') {
         if (!['preparing', 'ready'].includes(body.status)) {
-          return apiError('Dapur hanya bisa memproses dan menyelesaikan pesanan', 403);
+          return apiError(
+            'Dapur hanya bisa memproses dan menyelesaikan pesanan',
+            403
+          );
         }
       }
 
-      await query('UPDATE orders SET status = ?, cashier_id = ? WHERE id = ?', [body.status, user.id, id]);
+      await query(
+        'UPDATE orders SET status = $1, cashier_id = $2 WHERE id = $3',
+        [body.status, user.id, id]
+      );
 
-      // If cancelled, free the table
       if (body.status === 'cancelled' && order.table_id) {
-        await query('UPDATE `tables` SET status = ? WHERE id = ?', ['available', order.table_id]);
+        await query(
+          'UPDATE tables SET status = $1 WHERE id = $2',
+          ['available', order.table_id]
+        );
       }
     }
 
-    return apiResponse({ success: true });
+    return apiResponse({
+      success: true,
+    });
   } catch (error) {
     console.error('Order PUT error:', error);
     return apiError('Gagal mengupdate pesanan', 500);
